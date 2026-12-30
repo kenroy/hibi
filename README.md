@@ -24,6 +24,10 @@ Under Home > Settings, choose a folder (on the SD card, for example). hibi keeps
 one PNG per handwritten page, plus the weather and mood history. Changed pages are copied when you leave the app.
 Restore brings them back after a reinstall or on a new tablet. The files are not encrypted.
 
+## Notes
+
+The Notes page shows each memo's handwritten title in its box, or a miniature of the page if it has no title.
+
 ## Mood
 
 Tap a face on a day page to record how it went; tap it again to clear it. Week and month pages show a tally,

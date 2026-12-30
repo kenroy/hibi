@@ -702,7 +702,7 @@ public final class Pages {
     }
 
     private void notes() {
-        title("メモ", "Memo index", "16 grid pages. Tap a number to open.");
+        title("メモ", "Memo index", "16 grid pages. Tap a box to open.");
         controls(true);
         float w = (R - L) / 4, h = 269;
         for (int i = 0; i < 16; i++) {
@@ -710,7 +710,7 @@ public final class Pages {
             g.stroke(x + 2, y + 2, w - 4, h - 4, 6, MID, 1.3f);
             text(String.format(Locale.US, "%02d", i + 1), x + 13, y + 27, 18, MID, Gfx.BOLD);
             g.line(x + 12, y + h - 15, x + w - 12, y + h - 15, HAIR, 1.5f);
-            tap(x, y, 60, 45, "memo:" + (i + 1));
+            tap(x, y, w, h, "memo:" + (i + 1)); // a finger anywhere; the pen on the number, as it writes below
             write(x + 6, y + 46, w - 12, h - 52);
         }
     }

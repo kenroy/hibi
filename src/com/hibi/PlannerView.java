@@ -179,6 +179,7 @@ final class PlannerView extends View implements Pages.Info {
         layout = layoutOf(id);
         load();
         applyPen();
+        if (id.equals("notes")) loadThumbs();
         invalidate();
         weather.refresh(false);
     }
@@ -206,9 +207,90 @@ final class PlannerView extends View implements Pages.Info {
         c.save();
         c.scale(scale, scale);
         layout = Pages.draw(new AndroidGfx(c), this, page);
+        if (page.equals("notes") && !menu) drawThumbs(c);
         c.restore();
         if (pen == null && ink != null) c.drawBitmap(ink, 0, 0, null); // no firmware layer: show the ink ourselves
         drawSelection(c);
+    }
+
+    // ---------- what each memo holds, shown in its box on the Notes page ----------
+
+    /** A memo's handwritten title, or if it has none, a miniature of its page. */
+    private static final class Thumb {
+        final long stamp; final Bitmap picture; final RectF at; // at: design units
+        Thumb(long stamp, Bitmap picture, RectF at) { this.stamp = stamp; this.picture = picture; this.at = at; }
+    }
+    private final Map<Integer, Thumb> thumbs = new ConcurrentHashMap<>();
+
+    private void drawThumbs(Canvas c) {
+        Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
+        for (Thumb t : thumbs.values()) if (t.picture != null) c.drawBitmap(t.picture, null, t.at, smooth);
+    }
+
+    /** Runs behind any queued save, so the pictures are of what is on disk now. */
+    private void loadThumbs() {
+        io.execute(new Runnable() { public void run() {
+            for (int n = 1; n <= 16; n++) {
+                File f = file("memo:" + n);
+                if (!f.exists()) { thumbs.remove(n); continue; }
+                Thumb old = thumbs.get(n);
+                if (old != null && old.stamp == f.lastModified()) continue;
+                thumbs.put(n, thumbOf(n, f));
+                postInvalidate();
+            }
+        } });
+    }
+
+    private Thumb thumbOf(int n, File f) {
+        long stamp = f.lastModified();
+        BitmapFactory.Options half = new BitmapFactory.Options();
+        half.inSampleSize = 2;
+        Bitmap memo = BitmapFactory.decodeFile(f.getPath(), half);
+        if (memo == null) return new Thumb(stamp, null, null);
+        float unit = memo.getWidth() / (float) Pages.W; // bitmap pixels per design unit
+        float x = 28 + (n - 1) % 4 * 205.5f, y = 174 + (n - 1) / 4 * 269; // the box, as Pages lays it out
+        Thumb t = fitted(memo, unit, new RectF(96, 148, 852, 194), 40, new RectF(x + 10, y + 36, x + 195, y + 106), stamp);
+        if (t == null) t = fitted(memo, unit, new RectF(28, 194, 852, 1250), 0, new RectF(x + 10, y + 40, x + 195, y + 245), stamp);
+        memo.recycle();
+        return t != null ? t : new Thumb(stamp, null, null);
+    }
+
+    /**
+     * The handwriting inside one part of a memo page, trimmed and scaled into a space; null if there is none.
+     * Strokes that run on below the part, like the tail of a g, are followed for up to {@code tail} units.
+     */
+    private static Thumb fitted(Bitmap memo, float unit, RectF part, float tail, RectF space, long stamp) {
+        Rect r = new Rect((int) (part.left * unit), (int) (part.top * unit), (int) (part.right * unit), (int) (part.bottom * unit));
+        if (!r.intersect(0, 0, memo.getWidth(), memo.getHeight())) return null;
+        int[] px = new int[r.width() * r.height()];
+        memo.getPixels(px, 0, r.width(), r.left, r.top, r.width(), r.height());
+        int left = r.width(), top = r.height(), right = -1, bottom = -1, marked = 0;
+        for (int i = 0; i < px.length; i++) {
+            if (px[i] >>> 24 < 60) continue;
+            int cx = i % r.width(), cy = i / r.width();
+            left = Math.min(left, cx); right = Math.max(right, cx);
+            top = Math.min(top, cy); bottom = Math.max(bottom, cy);
+            marked++;
+        }
+        if (marked < 20) return null; // a stray dot is not a title
+        if (bottom >= r.height() - 2 && tail > 0) {
+            int[] row = new int[r.width()];
+            int stop = Math.min(memo.getHeight(), r.bottom + (int) (tail * unit));
+            for (int y = r.bottom; y < stop; y++) {
+                memo.getPixels(row, 0, r.width(), r.left, y, r.width(), 1);
+                boolean inked = false;
+                for (int cx = left; cx <= right; cx++) inked |= row[cx] >>> 24 >= 60;
+                if (!inked) break;
+                bottom = y - r.top;
+            }
+        }
+        int w = right - left + 1, h = bottom - top + 1;
+        float fit = Math.min(1 / unit, Math.min(space.width() / w, space.height() / h)); // never larger than written
+        int tw = Math.max(1, Math.round(w * fit * unit)), th = Math.max(1, Math.round(h * fit * unit));
+        Bitmap cut = Bitmap.createBitmap(memo, r.left + left, r.top + top, w, h);
+        Bitmap small = Bitmap.createScaledBitmap(cut, tw, th, true);
+        if (cut != memo && cut != small) cut.recycle();
+        return new Thumb(stamp, small, new RectF(space.left, space.top, space.left + w * fit, space.top + h * fit));
     }
 
     private RectF liftedRect() {
