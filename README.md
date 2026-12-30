@@ -1,0 +1,26 @@
+# hibi 日々
+
+A page-a-day planner for the Supernote Manta and Nomad, for any year from 2000 to 2099, with weeks starting
+on Monday or Sunday. The pen writes, a finger turns pages. Daily weather comes from [Open-Meteo](https://open-meteo.com).
+
+## Build and install
+
+    ./test.sh     # dates, seasons, moon phases, links; page images in out/preview/
+    ./build.sh    # makes hibi.apk
+    adb install -r hibi.apk
+
+On the tablet, turn on sideloading first: Settings > Security & Privacy > Sideloading.
+
+## Keep safe
+
+- `debug.keystore` signs the app. An update signed with another key will not install over it.
+- Handwriting is kept inside the app (`files/ink/`). Uninstalling hibi deletes it.
+
+## Weather
+
+Choose a city under Home > Settings. It updates when the app is open and more than an hour has passed.
+A day's weather is fixed once the day is over.
+
+## Credits
+
+The pen bridge (`PenEngine.java`) is adapted from [AnimInk](https://github.com/YoramDevGH/AnimInk) (MIT).
