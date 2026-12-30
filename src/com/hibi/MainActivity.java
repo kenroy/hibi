@@ -37,6 +37,11 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        return view.slideKey(e) || super.dispatchKeyEvent(e);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         view.resumed();

@@ -1,5 +1,5 @@
 # signing key: keep it (updates must be signed with the same one), never publish it
-debug.keystore
+*.keystore
 out/
 *.apk
 *.apk.idsig

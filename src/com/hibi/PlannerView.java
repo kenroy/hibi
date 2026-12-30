@@ -14,6 +14,7 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 
@@ -46,7 +47,7 @@ final class PlannerView extends View implements Pages.Info {
     private final SharedPreferences prefs;
     private PenEngine pen;
     private Bitmap ink;
-    private boolean dirty, penErases, forwarding, menu, sunday;
+    private boolean dirty, penErases, forwarding, menu, sunday, toolbar;
     private int tool = Pages.PEN, style, thick, shade;
     private int loadGen;
     private long lastPenMs;
@@ -89,6 +90,7 @@ final class PlannerView extends View implements Pages.Info {
         thick = prefs.getInt("thick", 1);
         shade = prefs.getInt("shade", 0);
         sunday = prefs.getBoolean("sunday", false);
+        toolbar = prefs.getBoolean("toolbar", true);
         page = "day:" + Pages.clamp(today);
         renameFirstEditionPages();
     }
@@ -117,6 +119,7 @@ final class PlannerView extends View implements Pages.Info {
     public int penThick() { return thick; }
     public int penShade() { return shade; }
     public boolean sundayStart() { return sunday; }
+    public boolean toolbar() { return toolbar; }
 
     /** Called when the app comes back to the screen. */
     void resumed() {
@@ -477,15 +480,118 @@ final class PlannerView extends View implements Pages.Info {
         return false;
     }
 
+    // ---------- the Manta's slide bar: up the left edge of the frame undoes, down redoes ----------
+    // The app gets the bar as one key (scan code 191) with no direction, and the movement as a finger
+    // stroke along the very edge of the screen. The two can arrive in either order.
+    private static final int SLIDE_SCAN_CODE = 191, SLIDE_GRACE_MS = 300;
+    private boolean slideDown, slideUsed, edgeStroke;
+    private long slideUpMs, edgeMs;
+    private int edgeWay; // a stroke still waiting for its key: -1 up, 1 down
+    private float edgeY;
+
+    boolean slideKey(KeyEvent e) {
+        if (e.getScanCode() != SLIDE_SCAN_CODE) return false;
+        if (e.getAction() == KeyEvent.ACTION_UP) {
+            slideDown = false;
+            slideUpMs = e.getEventTime();
+        } else if (e.getRepeatCount() == 0) {
+            slideDown = true;
+            slideUsed = false;
+            if (edgeWay != 0 && e.getEventTime() - edgeMs < SLIDE_GRACE_MS) slide(edgeWay);
+        }
+        return true;
+    }
+
+    private void slide(int way) {
+        slideUsed = true;
+        edgeWay = 0;
+        Log.i("Hibi", way < 0 ? "slide: undo" : "slide: redo");
+        step(way < 0);
+    }
+
+    private boolean edgeTouch(MotionEvent ev) {
+        int a = ev.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            edgeStroke = ev.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER && ev.getX() < 24 * scale;
+            edgeY = ev.getY();
+        }
+        if (!edgeStroke) return false;
+        float dy = ev.getY() - edgeY;
+        if (a == MotionEvent.ACTION_UP && Math.abs(dy) > 30 * scale) {
+            int way = dy < 0 ? -1 : 1;
+            long now = ev.getEventTime();
+            if (slideDown || now - slideUpMs < SLIDE_GRACE_MS) {
+                if (!slideUsed) slide(way); // one step for each press of the bar
+            } else {
+                edgeWay = way;
+                edgeMs = now;
+            }
+        }
+        return true;
+    }
+
+    // ---------- two fingers, tapped twice, hide or show the toolbar ----------
+    private static final int TAP_MS = 350, DOUBLE_TAP_MS = 500;
+    private final float[] fingerX = new float[2], fingerY = new float[2];
+    private final int[] fingerId = new int[2];
+    private boolean twoFingers, fingersStill;
+    private long fingersDownMs, lastTwoTapMs;
+
+    /** True once a second finger is down, so the pair is never read as a tap or a page swipe. */
+    private boolean twoFingerTouch(MotionEvent ev) {
+        int a = ev.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            twoFingers = false;
+            fingersStill = true;
+            fingersDownMs = ev.getEventTime();
+        }
+        int i = ev.getActionIndex();
+        if ((a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) && ev.getToolType(i) == MotionEvent.TOOL_TYPE_FINGER) {
+            int n = ev.getPointerCount() - 1;
+            if (n > 1) fingersStill = false;
+            else {
+                fingerId[n] = ev.getPointerId(i);
+                fingerX[n] = ev.getX(i);
+                fingerY[n] = ev.getY(i);
+                if (n == 1) { twoFingers = true; tracking = false; }
+            }
+        }
+        if (!twoFingers) return false;
+        for (int n = 0; n < 2; n++) {
+            int p = ev.findPointerIndex(fingerId[n]);
+            if (p >= 0 && Math.hypot(ev.getX(p) - fingerX[n], ev.getY(p) - fingerY[n]) > 40 * scale) fingersStill = false;
+        }
+        if (a == MotionEvent.ACTION_UP) {
+            twoFingers = false;
+            long now = ev.getEventTime();
+            if (!fingersStill || now - fingersDownMs > TAP_MS) lastTwoTapMs = 0;
+            else if (lastTwoTapMs != 0 && now - lastTwoTapMs < DOUBLE_TAP_MS) {
+                lastTwoTapMs = 0;
+                toggleToolbar();
+            } else lastTwoTapMs = now;
+        }
+        return true;
+    }
+
+    private void toggleToolbar() {
+        toolbar = !toolbar;
+        prefs.edit().putBoolean("toolbar", toolbar).apply();
+        if (menu) setMenu(false);
+        layout = layoutOf(page);
+        invalidate();
+    }
+
     // ---------- touch ----------
     @Override
     public boolean onTouchEvent(MotionEvent ev) {
         float x = ev.getX(), y = ev.getY();
         int type = ev.getToolType(0), a = ev.getActionMasked();
         boolean isPen = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER;
+        if (edgeTouch(ev)) return true;
         if (isPen) lastPenMs = ev.getEventTime();
         else if (ev.getEventTime() - lastPenMs < 700) { tracking = false; return true; } // palm resting while writing
 
+        if (!isPen && twoFingerTouch(ev)) return true;
         if (tool == Pages.LASSO && !menu && ink != null && lassoTouch(ev, isPen, x, y)) return true;
         if (isPen) {
             if (forwarding) {
@@ -556,8 +662,6 @@ final class PlannerView extends View implements Pages.Info {
             if (menu && !Pages.MENU.has(x, y)) break; // a tap outside the menu only closes it
             if (t.equals("@prev")) show(Pages.neighbor(page, -1, today));
             else if (t.equals("@next")) show(Pages.neighbor(page, 1, today));
-            else if (t.equals("@undo")) step(true);
-            else if (t.equals("@redo")) step(false);
             else if (t.equals("@pen")) { if (tool == Pages.PEN) setMenu(true); else choose(Pages.PEN); }
             else if (t.equals("@eraser")) choose(Pages.ERASER);
             else if (t.equals("@lasso")) choose(Pages.LASSO);

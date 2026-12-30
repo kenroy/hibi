@@ -1,7 +1,9 @@
 # hibi 日々
 
 A page-a-day planner for the Supernote Manta and Nomad, for any year from 2000 to 2099, with weeks starting
-on Monday or Sunday. The pen writes, a finger turns pages. Daily weather comes from [Open-Meteo](https://open-meteo.com).
+on Monday or Sunday. The pen writes, a finger turns pages.
+Slide the left edge of the frame to undo or redo; double-tap with two fingers to hide or show the toolbar.
+Daily weather comes from [Open-Meteo](https://open-meteo.com).
 
 ## Build and install
 
@@ -13,7 +15,7 @@ On the tablet, turn on sideloading first: Settings > Security & Privacy > Sidelo
 
 ## Keep safe
 
-- `debug.keystore` signs the app. An update signed with another key will not install over it.
+- `hibi.keystore` signs the app. An update signed with another key will not install over it.
 - Handwriting is kept inside the app (`files/ink/`). Uninstalling hibi deletes it.
 
 ## Weather
@@ -24,3 +26,4 @@ A day's weather is fixed once the day is over.
 ## Credits
 
 The pen bridge (`PenEngine.java`) is adapted from [AnimInk](https://github.com/YoramDevGH/AnimInk) (MIT).
+Its licence is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

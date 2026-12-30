@@ -50,6 +50,7 @@ public class Preview {
         public int penThick() { return 2; }
         public int penShade() { return 0; }
         public boolean sundayStart() { return sunday; }
+        public boolean toolbar() { return true; }
     };
 
     static Pages.Layout render(String id, File dir) throws Exception {

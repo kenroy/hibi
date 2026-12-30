@@ -10,6 +10,6 @@ $BT/dx --dex --min-sdk-version=26 --output=out/dex/classes.dex out/classes
 cp out/base.apk out/unsigned.apk
 (cd out/dex && zip -q ../unsigned.apk classes.dex)
 $BT/zipalign -f 4 out/unsigned.apk out/aligned.apk
-[ -f debug.keystore ] || keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=hibi" >/dev/null 2>&1
-$BT/apksigner sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out hibi.apk out/aligned.apk
+[ -f hibi.keystore ] || keytool -genkeypair -keystore hibi.keystore -storepass android -keypass android -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=hibi" >/dev/null 2>&1
+$BT/apksigner sign --ks hibi.keystore --ks-pass pass:android --key-pass pass:android --out hibi.apk out/aligned.apk
 $BT/apksigner verify hibi.apk && ls -l hibi.apk

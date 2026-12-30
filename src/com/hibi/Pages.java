@@ -42,6 +42,7 @@ public final class Pages {
         int penThick();
         int penShade();
         boolean sundayStart();
+        boolean toolbar();
     }
 
     public static final int PEN = 0, ERASER = 1, LASSO = 2;
@@ -220,33 +221,28 @@ public final class Pages {
         tap(cx - 29, 90, 58, 58, target);
     }
 
-    /** Page arrows, plus pen, eraser, lasso, undo and redo on pages that take handwriting. */
+    /** Page arrows, plus pen, eraser and lasso on pages that take handwriting. Undo and redo are the bezel gesture. */
     private void controls(boolean handwriting) {
+        if (!info.toolbar()) return;
         circleButton(767, "@prev", false);
         g.line(771, 110, 762, 119, INK, 2.5f); g.line(762, 119, 771, 128, INK, 2.5f);
         circleButton(825, "@next", false);
         g.line(821, 110, 830, 119, INK, 2.5f); g.line(830, 119, 821, 128, INK, 2.5f);
         if (!handwriting) return;
-        circleButton(477, "@pen", info.tool() == PEN);
+        circleButton(593, "@pen", info.tool() == PEN);
         int c = info.tool() == PEN ? WHITE : INK;
-        g.line(468, 128, 472, 118, c, 2.5f); g.line(468, 128, 478, 124, c, 2.5f);
-        g.line(472, 118, 485, 105, c, 2.5f); g.line(478, 124, 491, 111, c, 2.5f);
-        g.line(485, 105, 491, 111, c, 2.5f); g.line(472, 118, 478, 124, c, 2.5f);
-        circleButton(535, "@eraser", info.tool() == ERASER);
+        g.line(584, 128, 588, 118, c, 2.5f); g.line(584, 128, 594, 124, c, 2.5f);
+        g.line(588, 118, 601, 105, c, 2.5f); g.line(594, 124, 607, 111, c, 2.5f);
+        g.line(601, 105, 607, 111, c, 2.5f); g.line(588, 118, 594, 124, c, 2.5f);
+        circleButton(651, "@eraser", info.tool() == ERASER);
         c = info.tool() == ERASER ? WHITE : INK;
-        g.line(524, 123, 536, 108, c, 2.5f); g.line(536, 108, 547, 117, c, 2.5f);
-        g.line(547, 117, 535, 131, c, 2.5f); g.line(535, 131, 524, 123, c, 2.5f);
-        g.line(530, 115, 541, 124, c, 2.5f);
-        circleButton(593, "@lasso", info.tool() == LASSO);
+        g.line(640, 123, 652, 108, c, 2.5f); g.line(652, 108, 663, 117, c, 2.5f);
+        g.line(663, 117, 651, 131, c, 2.5f); g.line(651, 131, 640, 123, c, 2.5f);
+        g.line(646, 115, 657, 124, c, 2.5f);
+        circleButton(709, "@lasso", info.tool() == LASSO);
         c = info.tool() == LASSO ? WHITE : INK;
-        for (int i = 0; i < 8; i++) g.arc(593, 116, 12, i * 45, 27, false, c, 2.5f);
-        g.line(585, 125, 589, 134, c, 2.5f);
-        circleButton(651, "@undo", false);
-        g.arc(652, 122, 10, 180, 225, false, INK, 2.5f);
-        g.line(642, 122, 637, 114, INK, 2.5f); g.line(642, 122, 650, 118, INK, 2.5f);
-        circleButton(709, "@redo", false);
-        g.arc(708, 122, 10, 135, 225, false, INK, 2.5f);
-        g.line(718, 122, 723, 114, INK, 2.5f); g.line(718, 122, 710, 118, INK, 2.5f);
+        for (int i = 0; i < 8; i++) g.arc(709, 116, 12, i * 45, 27, false, c, 2.5f);
+        g.line(701, 125, 705, 134, c, 2.5f);
     }
 
     private void penMenu() {
@@ -377,6 +373,7 @@ public final class Pages {
 
     private void home() {
         String today = "day:" + clamp(info.today());
+        controls(true); // for the name line
         center("日々", 439, 135, 26, MID, Gfx.SERIF);
         center("hibi", 439, 215, 78, INK, Gfx.BOLD);
         center("A page a day  ·  " + (info.sundayStart() ? "Sunday" : "Monday") + " start", 439, 262, 24, MID, Gfx.ITALIC | Gfx.SERIF);
@@ -411,7 +408,7 @@ public final class Pages {
             {"A month, two ways", "Tap a date with a finger to open its page, or W for the week.", "The monthly index has a line for every day."},
             {"Pen writes, finger turns", "Write anywhere there is room. Tap with a finger to follow links,", "and swipe sideways to turn the page."},
             {"Weather", "Set your city once. Each day page then fills in the sky, high", "and low by itself whenever the tablet is on Wi-Fi."},
-            {"Pen tools", "Pen, eraser, lasso, undo and redo sit beside the arrows. Tap the", "pen again for style, width and colour."}};
+            {"Pen tools", "Tap the pen twice for style and colour. Slide the left edge to undo", "or redo. Double-tap with two fingers to hide or show the toolbar."}};
         float y = 200;
         for (int i = 0; i < items.length; i++, y += 130) {
             g.disc(47, y - 7, 19, TINT);
