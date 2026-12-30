@@ -27,3 +27,7 @@ A day's weather is fixed once the day is over.
 
 The pen bridge (`PenEngine.java`) is adapted from [AnimInk](https://github.com/YoramDevGH/AnimInk) (MIT).
 Its licence is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
