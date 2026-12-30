@@ -22,6 +22,7 @@ On the tablet, turn on sideloading first: Settings > Security & Privacy > Sidelo
 
 Choose a city under Home > Settings. It updates when the app is open and more than an hour has passed.
 A day's weather is fixed once the day is over.
+Moon phases are dated in your city's time zone; the micro-seasons stay on Japan time.
 
 ## Credits
 

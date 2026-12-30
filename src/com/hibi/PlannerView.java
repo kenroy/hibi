@@ -112,6 +112,7 @@ final class PlannerView extends View implements Pages.Info {
     public Wx weather(LocalDate d) { return weather.day(d); }
     public String city() { return weather.city(); }
     public String unit() { return weather.unit(); }
+    public java.time.ZoneId zone() { return weather.zone(); }
     public String status() { return weather.status(); }
     public int tool() { return tool; }
     public boolean penMenu() { return menu; }

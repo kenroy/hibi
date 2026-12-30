@@ -1,6 +1,7 @@
 package com.hibi;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 /** The 24 solar terms, 72 micro-seasons and principal moon phases, computed for any year in Japan time. */
 public final class Astro {
@@ -47,12 +48,14 @@ public final class Astro {
     }
 
     /** 0 new, 1 first quarter, 2 full, 3 last quarter, or -1 when the day has no principal phase. */
-    public static int moonPhase(LocalDate d) {
-        double a = elongation(jd(d, 0)), b = elongation(jd(d, 24));
+    public static int moonPhase(LocalDate d, ZoneId zone) {
+        double a = elongation(midnight(d, zone)), b = elongation(midnight(d.plusDays(1), zone));
         int qa = (int) (a / 90), qb = (int) (b / 90);
         return qa == qb ? -1 : qb % 4;
     }
 
+    /** Julian day of the moment the date begins in a time zone. */
+    private static double midnight(LocalDate d, ZoneId zone) { return d.atStartOfDay(zone).toEpochSecond() / 86400.0 + 2440587.5; }
     /** Julian day for an hour of the date in Japan time. */
     private static double jd(LocalDate d, double hourJst) { return d.toEpochDay() + 2440587.5 + (hourJst - 9) / 24.0; }
     private static double norm(double a) { a %= 360; return a < 0 ? a + 360 : a; }

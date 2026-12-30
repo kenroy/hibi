@@ -16,6 +16,7 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,8 +30,8 @@ import java.util.concurrent.Executors;
  */
 final class Weather {
     static final class Place {
-        final String name; final double lat, lon;
-        Place(String name, double lat, double lon) { this.name = name; this.lat = lat; this.lon = lon; }
+        final String name, zone; final double lat, lon;
+        Place(String name, double lat, double lon, String zone) { this.name = name; this.lat = lat; this.lon = lon; this.zone = zone; }
     }
 
     interface Found { void got(List<Place> places, String error); }
@@ -55,6 +56,12 @@ final class Weather {
     String unit() { return prefs.getString("unit", "F"); }
     void setUnit(String u) { prefs.edit().putString("unit", u).apply(); changed.run(); }
 
+    /** The city's time zone; the tablet's until a city is chosen. */
+    ZoneId zone() {
+        try { return ZoneId.of(prefs.getString("zone", "")); }
+        catch (Exception e) { return ZoneId.systemDefault(); }
+    }
+
     String status() {
         if (busy) return "Updating…";
         return prefs.getString("status", city().isEmpty() ? "Choose a city to start." : "Not updated yet.");
@@ -70,7 +77,8 @@ final class Weather {
 
     void setPlace(Place p) {
         prefs.edit().putString("city", p.name).putString("lat", String.valueOf(p.lat)).putString("lon", String.valueOf(p.lon))
-                .remove("fetched").apply();
+                .putString("zone", p.zone).remove("fetched").apply();
+        changed.run();
         refresh(true);
     }
 
@@ -79,7 +87,8 @@ final class Weather {
         final String city = city();
         long now = System.currentTimeMillis();
         if (city.isEmpty() || busy) return;
-        if (!force && (now - prefs.getLong("fetched", 0) < FRESH_MS || now - lastTry < RETRY_MS)) return;
+        boolean fresh = prefs.contains("zone") && now - prefs.getLong("fetched", 0) < FRESH_MS;
+        if (!force && (fresh || now - lastTry < RETRY_MS)) return;
         lastTry = now;
         busy = true;
         final String url = "https://api.open-meteo.com/v1/forecast?latitude=" + prefs.getString("lat", "0")
@@ -87,12 +96,19 @@ final class Weather {
                 + "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&past_days=92&forecast_days=16";
         net.execute(new Runnable() { public void run() {
             JSONObject got = null;
-            try { got = new JSONObject(get(url)).getJSONObject("daily"); }
+            String zone = "";
+            try {
+                JSONObject reply = new JSONObject(get(url));
+                got = reply.getJSONObject("daily");
+                zone = reply.optString("timezone");
+            }
             catch (Exception e) { Log.w("Hibi", "weather fetch failed: " + e); }
             final JSONObject daily = got;
+            final String cityZone = zone;
             ui.post(new Runnable() { public void run() {
                 busy = false;
                 if (!city.equals(city())) { refresh(true); return; } // the city changed while fetching
+                if (!cityZone.isEmpty()) prefs.edit().putString("zone", cityZone).apply();
                 store(daily, city);
                 changed.run();
             } });
@@ -137,7 +153,7 @@ final class Weather {
                     JSONObject r = a.getJSONObject(i);
                     String region = r.optString("admin1"), country = r.optString("country_code");
                     String label = r.getString("name") + (region.isEmpty() ? "" : ", " + region) + (country.isEmpty() ? "" : ", " + country);
-                    Place p = new Place(label, r.getDouble("latitude"), r.getDouble("longitude"));
+                    Place p = new Place(label, r.getDouble("latitude"), r.getDouble("longitude"), r.optString("timezone"));
                     if (!hint.isEmpty() && label.toLowerCase(Locale.US).contains(hint)) found.add(matched++, p);
                     else found.add(p);
                 }

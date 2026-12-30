@@ -35,6 +35,7 @@ public final class Pages {
         Wx weather(LocalDate d);
         String city();
         String unit();
+        java.time.ZoneId zone(); // where the moon is seen from
         String status();
         int tool();
         boolean penMenu();
@@ -534,7 +535,7 @@ public final class Pages {
                 boolean today = d.equals(info.today());
                 if (today) g.fill(x + 3, y + 4, 34, 26, 5, DARK);
                 text(String.valueOf(d.getDayOfMonth()), x + 9, y + 24, 18, today ? WHITE : INK, Gfx.BOLD);
-                int phase = Astro.moonPhase(d);
+                int phase = Astro.moonPhase(d, info.zone());
                 if (phase >= 0) moon(x + cw - 19, y + 18, 9, phase);
                 tap(x, y, cw, rh, "day:" + d);
             }
@@ -639,7 +640,7 @@ public final class Pages {
         float ew = g.textWidth(season[1], 19, 0), es = ew > 345 ? 19 * 345 / ew : 19;
         text(season[1], 488, 211, es, INK, 0);
         text(season[2], 488, 237, 18, MID, Gfx.SERIF);
-        int phase = Astro.moonPhase(d);
+        int phase = Astro.moonPhase(d, info.zone());
         if (phase >= 0) moon(820, 225, 13, phase);
 
         button(L, 261, 408, 56, "一日", null, true);

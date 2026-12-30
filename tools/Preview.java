@@ -42,6 +42,7 @@ public class Preview {
         public LocalDate today() { return TODAY; }
         public Wx weather(LocalDate d) { return d.isAfter(TODAY.plusDays(15)) ? null : new Wx(d.getDayOfMonth() % 2 == 0 ? 63 : 2, 45, 31, "Sample City"); }
         public String city() { return "Sample City, Somewhere"; }
+        public java.time.ZoneId zone() { return java.time.ZoneId.of("Asia/Tokyo"); }
         public String unit() { return "F"; }
         public String status() { return "Updated just now."; }
         public int tool() { return Pages.PEN; }
@@ -71,6 +72,11 @@ public class Preview {
     static void check(boolean ok, String what) { if (!ok) { failures++; System.out.println("FAIL " + what); } }
 
     public static void main(String[] args) throws Exception {
+        java.time.ZoneId japan = java.time.ZoneId.of("Asia/Tokyo"), toronto = java.time.ZoneId.of("America/Toronto");
+        // The December 2026 full moon is on the 24th in Japan and the evening of the 23rd in Toronto.
+        check(Astro.moonPhase(LocalDate.of(2026, 12, 24), japan) == 2, "full moon in Japan");
+        check(Astro.moonPhase(LocalDate.of(2026, 12, 23), toronto) == 2, "full moon in Toronto");
+        check(Astro.moonPhase(LocalDate.of(2026, 12, 24), toronto) == -1, "one full moon in Toronto");
         // Values printed in the reference January 2027 planner.
         String[] ko = {"雪下出麦", "芹乃栄", "水泉動", "雉始雊", "款冬華", "水沢腹堅", "鶏始乳"};
         int[] from = {1, 5, 10, 15, 20, 25, 30};
@@ -79,7 +85,7 @@ public class Preview {
             int i = 0; while (i + 1 < from.length && day >= from[i + 1]) i++;
             check(Astro.season(d)[0].equals(ko[i]), "season " + d + " got " + Astro.season(d)[0]);
             int want = day == 8 ? 0 : day == 16 ? 1 : day == 22 ? 2 : day == 29 ? 3 : -1;
-            check(Astro.moonPhase(d) == want, "moon " + d + " got " + Astro.moonPhase(d));
+            check(Astro.moonPhase(d, japan) == want, "moon " + d + " got " + Astro.moonPhase(d, japan));
         }
         // Follow every link from the cover (within 2026-2028), with each week start.
         for (boolean sun : new boolean[]{false, true}) {
