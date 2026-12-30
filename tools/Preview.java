@@ -43,6 +43,10 @@ public class Preview {
         public Wx weather(LocalDate d) { return d.isAfter(TODAY.plusDays(15)) ? null : new Wx(d.getDayOfMonth() % 2 == 0 ? 63 : 2, 45, 31, "Sample City"); }
         public String city() { return "Sample City, Somewhere"; }
         public java.time.ZoneId zone() { return java.time.ZoneId.of("Asia/Tokyo"); }
+        public String backupFolder() { return "SD card / hibi"; }
+        public String backupStatus() { return "Not backed up yet."; }
+        public int mood(LocalDate d) { return d.getDayOfMonth() % 7 < 5 ? d.getDayOfMonth() % 7 : -1; }
+        public int[] moodTotals() { return new int[]{12, 30, 88, 140, 41}; }
         public String unit() { return "F"; }
         public String status() { return "Updated just now."; }
         public int tool() { return Pages.PEN; }
@@ -111,7 +115,7 @@ public class Preview {
         System.out.println(failures + " failures");
         File dir = new File(args[0]); dir.mkdirs();
         sunday = false;
-        for (String id : new String[]{"home", "day:2027-01-08", "month:2027-01", "week:2026-12-28", "glance:2027:0", "settings", "guide", "year:2027", "index:2027-01", "life:2027", "plan:2027"})
+        for (String id : new String[]{"home", "day:2027-01-08", "month:2027-01", "week:2026-12-28", "glance:2027:0", "settings", "guide", "year:2027", "index:2027-01", "life:2027", "plan:2027", "mood:2027"})
             render(id, dir);
         sunday = true;
         render("month:2027-09", dir);

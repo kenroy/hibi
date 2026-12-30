@@ -3,6 +3,7 @@ package com.hibi;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
@@ -50,7 +51,55 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        view.flush();
+        view.backUp();
+    }
+
+    private static final int PICK_FOLDER = 1;
+
+    void chooseFolder() {
+        try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_FOLDER); }
+        catch (Exception e) { Toast.makeText(this, "No folder picker on this device.", Toast.LENGTH_LONG).show(); }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (request != PICK_FOLDER || result != RESULT_OK || data == null || data.getData() == null) return;
+        try { view.backup.choose(data.getData()); }
+        catch (Exception e) {
+            Toast.makeText(this, "Could not use that folder.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        // A folder from an earlier install: offer its pages before copying anything into it.
+        view.backup.countUnknown(new Backup.Count() {
+            public void got(int n) {
+                if (isFinishing()) return;
+                if (n == 0) { view.backUp(); return; }
+                new AlertDialog.Builder(MainActivity.this).setTitle("Saved pages found")
+                        .setMessage("This folder has " + n + (n == 1 ? " page" : " pages") + " that this tablet doesn't. Restore them now?")
+                        .setPositiveButton("Restore", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface dialog, int which) { restore(); }
+                        })
+                        .setNegativeButton("Not now", new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface dialog, int which) { view.backUp(); }
+                        }).show();
+            }
+        });
+    }
+
+    void askRestore() {
+        new AlertDialog.Builder(this).setTitle("Restore from " + view.backup.folder() + "?")
+                .setMessage("Pages that are also in the backup are replaced by the backup copies. Other pages are left alone.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Restore", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) { restore(); }
+                }).show();
+    }
+
+    private void restore() {
+        final AlertDialog busy = new AlertDialog.Builder(this).setMessage("Restoring…").setCancelable(false).show();
+        view.restore(new Runnable() { public void run() {
+            if (!isFinishing()) busy.dismiss();
+        } });
     }
 
     void askCity() {

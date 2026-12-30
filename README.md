@@ -18,6 +18,17 @@ On the tablet, turn on sideloading first: Settings > Security & Privacy > Sidelo
 - `hibi.keystore` signs the app. An update signed with another key will not install over it.
 - Handwriting is kept inside the app (`files/ink/`). Uninstalling hibi deletes it.
 
+## Backup
+
+Under Home > Settings, choose a folder (on the SD card, for example). hibi keeps a `hibi-backup` folder there:
+one PNG per handwritten page, plus the weather and mood history. Changed pages are copied when you leave the app.
+Restore brings them back after a reinstall or on a new tablet. The files are not encrypted.
+
+## Mood
+
+Tap a face on a day page to record how it went; tap it again to clear it. Week and month pages show a tally,
+and the Mood page (under Life) counts each month, the year and every year together.
+
 ## Weather
 
 Choose a city under Home > Settings. It updates when the app is open and more than an hour has passed.

@@ -35,6 +35,7 @@ import java.util.concurrent.Executors;
 final class PlannerView extends View implements Pages.Info {
     private final MainActivity act;
     final Weather weather;
+    final Backup backup;
     private String page;
     private Pages.Layout layout = new Pages.Layout();
     private float scale = 1;
@@ -44,7 +45,7 @@ final class PlannerView extends View implements Pages.Info {
     private static final float[] STYLE_SCALE = {1.0f, 1.0f, 0.8f, 0.75f, 1.0f, 2.4f};
     private static final float[] WIDTH_PX = {4f, 7f, 10f, 14f, 20f};
 
-    private final SharedPreferences prefs;
+    private final SharedPreferences prefs, moods;
     private PenEngine pen;
     private Bitmap ink;
     private boolean dirty, penErases, forwarding, menu, sunday, toolbar;
@@ -85,10 +86,12 @@ final class PlannerView extends View implements Pages.Info {
         super(act);
         this.act = act;
         weather = new Weather(act, new Runnable() { public void run() { invalidate(); } });
+        backup = new Backup(act, new Runnable() { public void run() { invalidate(); } });
         prefs = act.getSharedPreferences("settings", Context.MODE_PRIVATE);
         style = prefs.getInt("style", 1);
         thick = prefs.getInt("thick", 1);
         shade = prefs.getInt("shade", 0);
+        moods = act.getSharedPreferences("mood", Context.MODE_PRIVATE);
         sunday = prefs.getBoolean("sunday", false);
         toolbar = prefs.getBoolean("toolbar", true);
         page = "day:" + Pages.clamp(today);
@@ -121,8 +124,38 @@ final class PlannerView extends View implements Pages.Info {
     public int penShade() { return shade; }
     public boolean sundayStart() { return sunday; }
     public boolean toolbar() { return toolbar; }
+    public int mood(LocalDate d) { return moods.getInt(d.toString(), -1); }
+    public int[] moodTotals() {
+        int[] n = new int[5];
+        for (Object v : moods.getAll().values())
+            if (v instanceof Integer && (Integer) v >= 0 && (Integer) v < 5) n[(Integer) v]++;
+        return n;
+    }
+    public String backupFolder() { return backup.folder(); }
+    public String backupStatus() { return backup.status(); }
 
     /** Called when the app comes back to the screen. */
+    /** Save the page, then copy what changed to the backup folder once every queued save has landed. */
+    void backUp() {
+        flush();
+        io.execute(new Runnable() { public void run() { backup.backUp(); } });
+    }
+
+    void restore(final Runnable done) {
+        flush();
+        io.execute(new Runnable() { public void run() {
+            backup.restore(new Runnable() { public void run() {
+                weather.reload();
+                undos.clear();
+                redos.clear();
+                load();
+                pushInk();
+                invalidate();
+                done.run();
+            } });
+        } });
+    }
+
     void resumed() {
         LocalDate now = LocalDate.now();
         if (!now.equals(today)) {
@@ -680,6 +713,16 @@ final class PlannerView extends View implements Pages.Info {
                 invalidate();
             }
             else if (t.equals("@city")) act.askCity();
+            else if (t.startsWith("@mood:")) { // the chosen face again clears it
+                String[] p = t.split(":");
+                int level = Integer.parseInt(p[2]);
+                if (moods.getInt(p[1], -1) == level) moods.edit().remove(p[1]).apply();
+                else moods.edit().putInt(p[1], level).apply();
+                invalidate();
+            }
+            else if (t.equals("@backup:choose")) act.chooseFolder();
+            else if (t.equals("@backup:now")) backUp();
+            else if (t.equals("@backup:restore")) act.askRestore();
             else if (t.startsWith("@unit:")) weather.setUnit(t.substring(6));
             else if (t.equals("@refresh")) weather.refresh(true);
             else if (!t.startsWith("@")) show(t);

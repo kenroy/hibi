@@ -52,6 +52,12 @@ final class Weather {
         catch (Exception e) { days = new JSONObject(); }
     }
 
+    /** Read the history again, after a restore has added to it. */
+    void reload() {
+        try { days = new JSONObject(prefs.getString("days", "{}")); }
+        catch (Exception e) { Log.w("Hibi", "weather history unreadable: " + e); }
+    }
+
     String city() { return prefs.getString("city", ""); }
     String unit() { return prefs.getString("unit", "F"); }
     void setUnit(String u) { prefs.edit().putString("unit", u).apply(); changed.run(); }

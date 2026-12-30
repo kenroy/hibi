@@ -35,6 +35,10 @@ public final class Pages {
         Wx weather(LocalDate d);
         String city();
         String unit();
+        int mood(LocalDate d); // 0 (low) to 4 (high), or -1
+        int[] moodTotals(); // how often each, over every day recorded
+        String backupFolder(); // empty until one is chosen
+        String backupStatus();
         java.time.ZoneId zone(); // where the moon is seen from
         String status();
         int tool();
@@ -95,7 +99,7 @@ public final class Pages {
         return null;
     }
 
-    private static final String[] YEARLY = {"year", "glance", "plan", "ahead", "life", "my100", "good", "habit", "wellness", "reading", "watching", "review"};
+    private static final String[] YEARLY = {"year", "glance", "plan", "ahead", "life", "my100", "good", "habit", "wellness", "reading", "watching", "review", "mood"};
 
     /** The year the side tabs show. */
     private static int yearOf(String id, LocalDate today) {
@@ -105,8 +109,8 @@ public final class Pages {
         return clamp(today).getYear();
     }
 
-    private static final String[] LIFE = {"my100:1", "my100:2", "my100:3", "good:1", "good:2", "habit", "wellness", "reading", "watching", "contacts:1", "contacts:2", "review"};
-    private static final String[] LIFE_NAMES = {"My 100 1", "My 100 2", "My 100 3", "Good things 1", "Good things 2", "66 days", "Wellness", "Reading", "Watching", "Contacts 1", "Contacts 2", "Year review"};
+    private static final String[] LIFE = {"my100:1", "my100:2", "my100:3", "good:1", "good:2", "habit", "wellness", "reading", "watching", "contacts:1", "contacts:2", "review", "mood"};
+    private static final String[] LIFE_NAMES = {"My 100 1", "My 100 2", "My 100 3", "Good things 1", "Good things 2", "66 days", "Wellness", "Reading", "Watching", "Contacts 1", "Contacts 2", "Year review", "Mood"};
 
     /** Life pages are one set per year, except contacts, which carry over. */
     private static String lifeId(int i, int year) {
@@ -368,6 +372,7 @@ public final class Pages {
             case "watching": table("映画", "Watching", "Films and series of " + year + ".", new String[]{"TITLE", "WHERE", "RATING"}, new float[]{0, 470, 720}); break;
             case "contacts": table("住所", "Contacts " + a, "People to keep close.", new String[]{"NAME", "PHONE / EMAIL", "BIRTHDAY"}, new float[]{0, 300, 690}); break;
             case "review": review(year); break;
+            case "mood": moodYear(year); break;
         }
         if (info.penMenu()) penMenu();
     }
@@ -405,7 +410,7 @@ public final class Pages {
         controls(false);
         String[][] items = {
             {"Home and the year", "The tabs on the right open any month in one tap. The arrows at", "their ends step back or forward a year."},
-            {"A page a day", "Top 3, meals, mood, weather, a dot grid and a line for the day.", "The Week button under the date opens its week."},
+            {"A page a day", "Top 3, meals, mood, weather, a dot grid and a line for the day.", "Tap a face to record your mood; Week opens the week."},
             {"A month, two ways", "Tap a date with a finger to open its page, or W for the week.", "The monthly index has a line for every day."},
             {"Pen writes, finger turns", "Write anywhere there is room. Tap with a finger to follow links,", "and swipe sideways to turn the page."},
             {"Weather", "Set your city once. Each day page then fills in the sky, high", "and low by itself whenever the tablet is on Wi-Fi."},
@@ -422,7 +427,7 @@ public final class Pages {
     }
 
     private void settings() {
-        title("設定", "Settings", "Week and weather");
+        title("設定", "Settings", "Week, weather and backup");
         controls(false);
         label("WEEK STARTS ON", L, 210);
         button(L, 230, 408, 68, "Monday", "@week:mon", !info.sundayStart());
@@ -437,6 +442,17 @@ public final class Pages {
         button(442, 660, 408, 68, "Celsius °C", "@unit:C", info.unit().equals("C"));
         button(L, 770, R - L, 68, "Update weather now", "@refresh", false);
         text(info.status(), L, 880, 20, MID, 0);
+        label("BACKUP", L, 940);
+        String folder = info.backupFolder();
+        text(folder.isEmpty() ? "No folder chosen" : folder, L, 982, fit(folder, 28, Gfx.BOLD, R - L), INK, Gfx.BOLD);
+        if (folder.isEmpty()) button(L, 1010, R - L, 68, "Choose a folder, on the SD card for example", "@backup:choose", false);
+        else {
+            button(L, 1010, 270, 68, "Back up now", "@backup:now", false);
+            button(304, 1010, 270, 68, "Restore", "@backup:restore", false);
+            button(580, 1010, 270, 68, "Change folder", "@backup:choose", false);
+        }
+        text(info.backupStatus(), L, 1118, 20, MID, 0);
+        text("Changed pages are copied when you leave hibi.", L, 1150, 18, SOFT, 0);
         text("Only the city you type and its coordinates are sent to the weather service (Open-Meteo.com).", L, 1230, 17, SOFT, 0);
     }
 
@@ -546,7 +562,8 @@ public final class Pages {
         label("THIS MONTH: PLANS, HOPES, THE SHAPE OF THE WEEKS", L, 733);
         for (int i = 0; i < 10; i++) rule(L, R, 767 + i * 48.2f);
         write(left, top, R - left, weeks * rh);
-        write(L, 745, R - L, 510);
+        write(L, 745, R - L, 468);
+        moodStrip(m.atDay(1), m.lengthOfMonth(), m.getYear());
     }
 
     private void index(YearMonth m) {
@@ -595,7 +612,8 @@ public final class Pages {
             rule(455, R, y);
         }
         write(left, top, R - left, 17 * rh);
-        write(L, 1052, R - L, 205);
+        write(L, 1052, R - L, 165);
+        moodStrip(mon, 7, clamp(mon.plusDays(3)).getYear());
     }
 
     private static String shortDate(LocalDate d) { return d.getMonth().getDisplayName(TextStyle.SHORT, Locale.US) + " " + d.getDayOfMonth(); }
@@ -659,7 +677,12 @@ public final class Pages {
 
         g.stroke(L, 562, R - L, 57, 8, MID, 1.5f);
         label("MOOD", 40, 597);
-        for (int i = 0; i < 5; i++) g.ring(148 + i * 62.5f, 591, 14, MID, 1.5f);
+        int mood = info.mood(d);
+        for (int i = 0; i < 5; i++) {
+            float cx = 148 + i * 62.5f;
+            face(cx, 591, 19, i, mood == i);
+            tap(cx - 31, 563, 62, 55, "@mood:" + d + ":" + i);
+        }
         g.line(439, 572, 439, 610, HAIR, 1.5f);
         label("WEATHER", 452, 597);
         float[] ix = {600, 668, 737, 806};
@@ -675,7 +698,6 @@ public final class Pages {
         text(Daily.line(d), L + 25, 1236, 19, MID, Gfx.ITALIC);
 
         write(L, 320, R - L, 242);
-        write(40, 565, 385, 52);
         write(L, 619, R - L, 596);
     }
 
@@ -702,6 +724,74 @@ public final class Pages {
         for (int i = 0; i <= 27; i++) g.line(left + i * cell, top, left + i * cell, top + 35 * cell, HAIR, 1.2f);
         for (int i = 0; i <= 35; i++) g.line(left, top + i * cell, left + 27 * cell, top + i * cell, HAIR, 1.2f);
         write(L, 150, R - L, 1105);
+    }
+
+    // ---------- mood ----------
+
+    /** A face from very low (0) to very high (4); the chosen one is filled in. */
+    private void face(float cx, float cy, float r, int level, boolean on) {
+        if (on) g.disc(cx, cy, r, DARK); else g.ring(cx, cy, r, MID, 1.5f);
+        int c = on ? WHITE : INK;
+        float w = Math.max(1.6f, r * 0.11f);
+        g.disc(cx - r * 0.35f, cy - r * 0.27f, r * 0.12f, c);
+        g.disc(cx + r * 0.35f, cy - r * 0.27f, r * 0.12f, c);
+        if (level == 0) g.arc(cx, cy + r * 0.72f, r * 0.48f, 205, 130, false, c, w);
+        else if (level == 1) g.arc(cx, cy + r * 1.15f, r * 0.85f, 244, 52, false, c, w);
+        else if (level == 2) g.line(cx - r * 0.4f, cy + r * 0.38f, cx + r * 0.4f, cy + r * 0.38f, c, w);
+        else if (level == 3) g.arc(cx, cy - r * 0.4f, r * 0.85f, 64, 52, false, c, w);
+        else {
+            g.arc(cx, cy + r * 0.14f, r * 0.52f, 0, 180, false, c, w);
+            g.line(cx - r * 0.52f, cy + r * 0.14f, cx + r * 0.52f, cy + r * 0.14f, c, w);
+        }
+    }
+
+    private int[] moodCounts(LocalDate from, int days) {
+        int[] n = new int[5];
+        for (int i = 0; i < days; i++) {
+            int mood = info.mood(from.plusDays(i));
+            if (mood >= 0) n[mood]++;
+        }
+        return n;
+    }
+
+    /** The week's or month's tally along the foot of its page; a tap opens the year's. */
+    private void moodStrip(LocalDate from, int days, int year) {
+        int[] n = moodCounts(from, days);
+        label("MOOD", L, 1247);
+        for (int i = 0; i < 5; i++) {
+            float x = 150 + i * 120;
+            face(x, 1241, 16, i, false);
+            text(String.valueOf(n[i]), x + 28, 1249, 22, n[i] > 0 ? INK : SOFT, Gfx.BOLD);
+        }
+        g.text("Year ›", R, 1248, 19, MID, 0, Gfx.RIGHT);
+        tap(L, 1218, R - L, 46, "mood:" + year);
+    }
+
+    private void moodYear(int year) {
+        title("気分", "Mood " + year, "Tap a face on a day page.");
+        controls(false);
+        for (int i = 0; i < 5; i++) face(300 + i * 115, 205, 21, i, false);
+        g.text("DAYS", R, 212, 18, MID, Gfx.BOLD, Gfx.RIGHT);
+        float y = 252;
+        for (int month = 1; month <= 12; month++, y += 58) {
+            YearMonth m = YearMonth.of(year, month);
+            moodRow(m.getMonth().getDisplayName(TextStyle.FULL, Locale.US), moodCounts(m.atDay(1), m.lengthOfMonth()), y);
+            tap(L, y, R - L, 58, "month:" + m);
+        }
+        g.line(L, y + 6, R, y + 6, INK, 2);
+        moodRow("Year " + year, moodCounts(LocalDate.of(year, 1, 1), LocalDate.of(year, 1, 1).lengthOfYear()), y + 14);
+        moodRow("All years", info.moodTotals(), y + 72);
+    }
+
+    private void moodRow(String name, int[] n, float y) {
+        text(name, L, y + 37, 21, INK, Gfx.BOLD);
+        int total = 0;
+        for (int i = 0; i < 5; i++) {
+            total += n[i];
+            center(n[i] > 0 ? String.valueOf(n[i]) : "·", 300 + i * 115, y + 37, 22, n[i] > 0 ? INK : SOFT, 0);
+        }
+        g.text(String.valueOf(total), R, y + 37, 21, MID, Gfx.BOLD, Gfx.RIGHT);
+        g.line(L, y + 56, R, y + 56, HAIR, 1.2f);
     }
 
     private void life(int year) {
